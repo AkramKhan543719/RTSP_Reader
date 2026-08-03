@@ -1,11 +1,13 @@
-venv/
+.git
 
-__pycache__/
+__pycache__
 
 *.pyc
 
-.git
+.vscode
 
-logs/
+logs
 
-snapshots/
+snapshots
+
+reports

@@ -8,31 +8,100 @@ Main Entry Point
 ------------------------------------------------------------
 """
 
+import logging
+
+from logger_config import setup_logger
+
+from utils import (
+
+    print_banner,
+
+    create_directories
+
+)
+
 from rtsp_reader import RTSPReader
-from logger_config import logger
+
+from exceptions.custom_exceptions import (
+
+    RTSPReaderError
+
+)
 
 
 def main():
 
-    logger.info("=" * 60)
-    logger.info("RTSP Reader Started")
-    logger.info("=" * 60)
+    """
+    Main Function
+    """
 
     try:
 
+        # Create Required Folders
+
+        create_directories()
+
+        # Configure Logger
+
+        setup_logger()
+
+        logging.info(
+
+            "Application Started."
+
+        )
+
+        # Banner
+
+        print_banner()
+
+        # Create Reader
+
         reader = RTSPReader()
 
-        reader.connect()
+        # Run Application
 
-        reader.read_stream()
+        reader.run()
+
+        logging.info(
+
+            "Application Finished Successfully."
+
+        )
+
+    except RTSPReaderError as error:
+
+        logging.exception(error)
+
+        print()
+
+        print(error)
+
+    except KeyboardInterrupt:
+
+        logging.warning(
+
+            "Application Interrupted by User."
+
+        )
 
     except Exception as error:
 
-        logger.error(f"Application Error : {error}")
+        logging.exception(error)
+
+        print()
+
+        print("Unexpected Error")
+
+        print(error)
 
     finally:
 
-        logger.info("Application Terminated")
+        logging.info(
+
+            "Application Closed."
+
+        )
 
 
 if __name__ == "__main__":

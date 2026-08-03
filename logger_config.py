@@ -1,41 +1,65 @@
 """
-------------------------------------------------------------
-Project : RTSP Reader
-Author  : Pathan Mohammed Akram Khan
+logger_config.py
 
-Description:
-Logger configuration for RTSP Reader.
-------------------------------------------------------------
+Production Logger Configuration
 """
 
 import logging
-import os
+from logging.handlers import RotatingFileHandler
+
 from config import LOG_FILE
 
 
 def setup_logger():
 
-    logger = logging.getLogger("RTSPReader")
+    """
+    Configure Logger
+    """
+
+    logger = logging.getLogger()
 
     logger.setLevel(logging.INFO)
 
     if logger.hasHandlers():
+
         logger.handlers.clear()
 
     formatter = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(message)s"
+
+        "%(asctime)s | %(levelname)-8s | %(message)s",
+
+        datefmt="%Y-%m-%d %H:%M:%S"
+
     )
 
-    file_handler = logging.FileHandler(LOG_FILE)
-    file_handler.setFormatter(formatter)
+    # Console Logger
 
     console_handler = logging.StreamHandler()
+
     console_handler.setFormatter(formatter)
 
-    logger.addHandler(file_handler)
     logger.addHandler(console_handler)
 
-    return logger
+    # File Logger
 
+    file_handler = RotatingFileHandler(
 
-logger = setup_logger()
+        LOG_FILE,
+
+        maxBytes=5 * 1024 * 1024,
+
+        backupCount=5,
+
+        encoding="utf-8"
+
+    )
+
+    file_handler.setFormatter(formatter)
+
+    logger.addHandler(file_handler)
+
+    logging.info("=" * 60)
+
+    logging.info("RTSP Reader Started")
+
+    logging.info("=" * 60)

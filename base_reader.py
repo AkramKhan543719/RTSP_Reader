@@ -1,11 +1,7 @@
 """
-------------------------------------------------------------
-Project : RTSP Reader
-Author  : Pathan Mohammed Akram Khan
+base_reader.py
 
-Description:
-Abstract Base Class for RTSP Reader
-------------------------------------------------------------
+Abstract Base Class for all Video Readers
 """
 
 from abc import ABC, abstractmethod
@@ -13,33 +9,61 @@ from abc import ABC, abstractmethod
 
 class BaseReader(ABC):
     """
-    Abstract Base Class
-
-    Any class inheriting BaseReader
-    must implement all abstract methods.
+    Abstract Base Reader
     """
 
     @abstractmethod
     def connect(self):
-        """Connect to RTSP Stream"""
+        """
+        Connect to Video Source
+        """
         pass
 
     @abstractmethod
-    def read_stream(self):
-        """Read Video Stream"""
+    def disconnect(self):
+        """
+        Disconnect Video Source
+        """
         pass
 
     @abstractmethod
-    def reconnect(self):
-        """Reconnect if connection is lost"""
+    def read_frame(self):
+        """
+        Read Single Frame
+        """
+        pass
+
+    @abstractmethod
+    def calculate_fps(self):
+        """
+        Calculate FPS
+        """
         pass
 
     @abstractmethod
     def capture_snapshot(self, frame):
-        """Capture Snapshot"""
+        """
+        Save Snapshot
+        """
         pass
 
     @abstractmethod
-    def release(self):
-        """Release Camera Resources"""
+    def reconnect(self):
+        """
+        Reconnect Camera
+        """
+        pass
+
+    @abstractmethod
+    def cleanup(self):
+        """
+        Release Resources
+        """
+        pass
+
+    @abstractmethod
+    def run(self):
+        """
+        Main Execution Loop
+        """
         pass

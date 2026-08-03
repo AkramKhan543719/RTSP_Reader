@@ -11,167 +11,506 @@ Production Ready RTSP Reader
 import cv2
 import os
 import time
+import logging
+
 from datetime import datetime
 
 from base_reader import BaseReader
-from logger_config import logger
+
+from statistics import Statistics
+
+from utils import (
+    snapshot_filename,
+    format_runtime
+)
+
 from config import (
     RTSP_URL,
-    MAX_RETRIES,
-    RECONNECT_DELAY,
+    WINDOW_NAME,
+    FRAME_WIDTH,
+    FRAME_HEIGHT,
+    DISPLAY_WINDOW,
+    SHOW_FPS,
     SNAPSHOT_FOLDER,
-    WINDOW_NAME
+    SNAPSHOT_KEY,
+    QUIT_KEY,
+    MAX_RECONNECT_ATTEMPTS,
+    RECONNECT_DELAY
 )
 
 from exceptions.custom_exceptions import (
-    RTSPConnectionError,
+
+    InvalidRTSPURLError,
+
+    CameraConnectionError,
+
+    CameraDisconnectedError,
+
     FrameReadError,
-    SnapshotError
+
+    SnapshotError,
+
+    ReconnectionError
+
 )
 
 
 class RTSPReader(BaseReader):
 
+    """
+    Production Ready RTSP Reader
+    """
+
     def __init__(self):
 
-        self.url = RTSP_URL
         self.capture = None
+
+        self.statistics = Statistics()
+
+        self.connected = False
+
         self.retry_count = 0
 
+        self.start_time = time.time()
+
+        self.fps_timer = time.time()
+
+        self.frame_counter = 0
+
+        self.current_fps = 0.0
+
+        self.frame = None
+
+        logging.info("RTSP Reader Initialized")
+
     # ==========================================================
-    # Connect
+    # CONNECT
     # ==========================================================
 
     def connect(self):
+        """
+        Connect to RTSP Stream
+        """
 
-        logger.info("Connecting to RTSP Stream...")
+        if not RTSP_URL.strip():
 
-        self.capture = cv2.VideoCapture(self.url)
+            logging.error("RTSP URL is Empty.")
 
-        if not self.capture.isOpened():
-            raise RTSPConnectionError()
-
-        logger.info("Connected Successfully.")
-
-    # ==========================================================
-    # Read Stream
-    # ==========================================================
-
-    def read_stream(self):
-
-        previous_time = 0
-
-        while True:
-
-            success, frame = self.capture.read()
-
-            if not success:
-
-                logger.warning("Frame Read Failed.")
-
-                self.reconnect()
-
-                continue
-
-            # ---------------- FPS ----------------
-
-            current_time = time.time()
-
-            fps = 1 / (current_time - previous_time) if previous_time else 0
-
-            previous_time = current_time
-
-            cv2.putText(
-                frame,
-                f"FPS : {int(fps)}",
-                (20, 35),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1,
-                (0, 255, 0),
-                2
+            raise InvalidRTSPURLError(
+                "RTSP URL cannot be empty."
             )
 
-            cv2.imshow(WINDOW_NAME, frame)
-
-            key = cv2.waitKey(1) & 0xFF
-
-            # Quit
-
-            if key == ord("q"):
-
-                logger.info("Application Closed.")
-
-                break
-
-            # Snapshot
-
-            elif key == ord("s"):
-
-                self.capture_snapshot(frame)
-
-        self.release()
-
-    # ==========================================================
-    # Reconnect
-    # ==========================================================
-
-    def reconnect(self):
-
-        self.retry_count += 1
-
-        if self.retry_count > MAX_RETRIES:
-
-            raise RTSPConnectionError(
-                "Maximum Reconnection Attempts Reached."
-            )
-
-        logger.info(
-            f"Reconnect Attempt : {self.retry_count}"
+        logging.info(
+            "Connecting to RTSP Stream..."
         )
 
-        time.sleep(RECONNECT_DELAY)
+        self.capture = cv2.VideoCapture(RTSP_URL)
 
-        self.capture.release()
+        if not self.capture.isOpened():
 
-        self.connect()
-
-    # ==========================================================
-    # Snapshot
-    # ==========================================================
-
-    def capture_snapshot(self, frame):
-
-        try:
-
-            filename = datetime.now().strftime(
-                "%Y%m%d_%H%M%S.jpg"
+            logging.error(
+                "Unable to Connect to Camera."
             )
 
-            filepath = os.path.join(
-                SNAPSHOT_FOLDER,
-                filename
+            raise CameraConnectionError(
+                "Unable to connect to RTSP Camera."
             )
 
-            cv2.imwrite(filepath, frame)
+        self.capture.set(
+            cv2.CAP_PROP_FRAME_WIDTH,
+            FRAME_WIDTH
+        )
 
-            logger.info(
-                f"Snapshot Saved : {filepath}"
-            )
+        self.capture.set(
+            cv2.CAP_PROP_FRAME_HEIGHT,
+            FRAME_HEIGHT
+        )
 
-        except Exception as e:
+        self.connected = True
 
-            raise SnapshotError(str(e))
+        self.retry_count = 0
+
+        logging.info(
+            "Camera Connected Successfully."
+        )
 
     # ==========================================================
-    # Release
+    # DISCONNECT
     # ==========================================================
 
-    def release(self):
+    def disconnect(self):
+        """
+        Disconnect Camera
+        """
 
         if self.capture is not None:
 
             self.capture.release()
 
+            self.capture = None
+
+        self.connected = False
+
+        logging.info(
+            "Camera Disconnected Successfully."
+        )
+    # ==========================================================
+    # READ FRAME
+    # ==========================================================
+
+    def read_frame(self):
+        """
+        Read Single Frame
+        """
+
+        if self.capture is None:
+
+            logging.error(
+                "Camera is not Connected."
+            )
+
+            raise CameraDisconnectedError(
+                "Camera is not Connected."
+            )
+
+        if not self.capture.isOpened():
+
+            logging.warning(
+                "Camera Connection Lost."
+            )
+
+            raise CameraDisconnectedError(
+                "Camera Connection Lost."
+            )
+
+        success, frame = self.capture.read()
+
+        if not success:
+
+            self.statistics.increment_failed_frames()
+
+            logging.error(
+                "Unable to Read Frame."
+            )
+
+            raise FrameReadError(
+                "Frame Read Failed."
+            )
+
+        self.frame = frame
+
+        self.frame_counter += 1
+
+        self.statistics.increment_frames()
+
+        return frame
+    # ==========================================================
+    # CALCULATE FPS
+    # ==========================================================
+
+    def calculate_fps(self):
+        """
+        Calculate Stable FPS
+        """
+
+        elapsed_time = time.time() - self.fps_timer
+
+        if elapsed_time >= 1.0:
+
+            self.current_fps = (
+
+                self.frame_counter / elapsed_time
+
+            )
+
+            self.statistics.set_fps(
+
+                self.current_fps
+
+            )
+
+            self.frame_counter = 0
+
+            self.fps_timer = time.time()
+
+        return self.current_fps
+
+    # ==========================================================
+    # DISPLAY FRAME
+    # ==========================================================
+
+    def display_frame(self, frame):
+        """
+        Display Video Frame
+        """
+
+        if SHOW_FPS:
+
+            cv2.putText(
+
+                frame,
+
+                f"FPS : {self.current_fps:.2f}",
+
+                (20, 40),
+
+                cv2.FONT_HERSHEY_SIMPLEX,
+
+                1,
+
+                (0, 255, 0),
+
+                2
+
+            )
+
+        timestamp = datetime.now().strftime(
+
+            "%Y-%m-%d %H:%M:%S"
+
+        )
+
+        cv2.putText(
+
+            frame,
+
+            timestamp,
+
+            (20, 80),
+
+            cv2.FONT_HERSHEY_SIMPLEX,
+
+            0.7,
+
+            (255, 255, 255),
+
+            2
+
+        )
+
+        cv2.putText(
+
+            frame,
+
+            "Status : Connected",
+
+            (20, 120),
+
+            cv2.FONT_HERSHEY_SIMPLEX,
+
+            0.7,
+
+            (0, 255, 0),
+
+            2
+
+        )
+
+        if DISPLAY_WINDOW:
+
+            cv2.imshow(
+
+                WINDOW_NAME,
+
+                frame
+
+            )
+    # ==========================================================
+    # CAPTURE SNAPSHOT
+    # ==========================================================
+
+    def capture_snapshot(self, frame):
+        """
+        Save Snapshot
+        """
+
+        try:
+
+            filename = snapshot_filename()
+
+            filepath = os.path.join(
+
+                SNAPSHOT_FOLDER,
+
+                filename
+
+            )
+
+            success = cv2.imwrite(
+
+                filepath,
+
+                frame
+
+            )
+
+            if not success:
+
+                raise SnapshotError(
+                    "Unable to Save Snapshot."
+                )
+
+            self.statistics.increment_snapshots()
+
+            logging.info(
+
+                f"Snapshot Saved : {filepath}"
+
+            )
+
+        except Exception as error:
+
+            logging.exception(error)
+
+            raise SnapshotError(str(error))
+
+    # ==========================================================
+    # RECONNECT
+    # ==========================================================
+
+    def reconnect(self):
+        """
+        Reconnect Camera
+        """
+
+        logging.warning(
+            "Camera Disconnected."
+        )
+
+        self.statistics.increment_reconnections()
+
+        self.disconnect()
+
+        for attempt in range(
+
+            1,
+
+            MAX_RECONNECT_ATTEMPTS + 1
+
+        ):
+
+            try:
+
+                logging.info(
+
+                    f"Reconnect Attempt : {attempt}"
+
+                )
+
+                time.sleep(
+
+                    RECONNECT_DELAY
+
+                )
+
+                self.connect()
+
+                logging.info(
+
+                    "Reconnected Successfully."
+
+                )
+
+                return
+
+            except Exception as error:
+
+                logging.error(error)
+
+        raise ReconnectionError(
+
+            "Maximum Reconnection Attempts Exceeded."
+
+        )
+
+    # ==========================================================
+    # CLEANUP
+    # ==========================================================
+
+    def cleanup(self):
+        """
+        Release Resources
+        """
+
+        logging.info("Cleaning Resources...")
+
+        self.disconnect()
+
         cv2.destroyAllWindows()
 
-        logger.info("Resources Released.")
+        runtime = format_runtime(
+
+            time.time() - self.start_time
+
+        )
+
+        self.statistics.set_runtime(runtime)
+
+        logging.info("Application Closed Successfully.")
+
+        self.statistics.display()
+
+    # ==========================================================
+    # RUN APPLICATION
+    # ==========================================================
+
+    def run(self):
+        """
+        Main Execution Loop
+        """
+
+        try:
+
+            self.connect()
+
+            while True:
+
+                try:
+
+                    frame = self.read_frame()
+
+                    self.calculate_fps()
+
+                    self.display_frame(frame)
+
+                    key = cv2.waitKey(1) & 0xFF
+
+                    if key == SNAPSHOT_KEY:
+
+                        self.capture_snapshot(frame)
+
+                    elif key == QUIT_KEY:
+
+                        logging.info(
+
+                            "Quit Key Pressed."
+
+                        )
+
+                        break
+
+                except (
+
+                    CameraDisconnectedError,
+
+                    FrameReadError
+
+                ) as error:
+
+                    logging.warning(error)
+
+                    self.reconnect()
+
+                except Exception as error:
+
+                    logging.exception(error)
+
+                    break
+
+        except Exception as error:
+
+            logging.exception(error)
+
+        finally:
+
+            self.cleanup()

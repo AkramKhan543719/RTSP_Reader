@@ -1,38 +1,55 @@
 # RTSP Reader
 
-## Project Overview
-
-Production-ready RTSP Reader developed using Python and OpenCV.
+Production Ready RTSP Reader built using Python and OpenCV.
 
 ---
 
 ## Features
 
-- Read RTSP Stream
-- Display Live FPS
-- Auto Reconnect
+- RTSP Streaming
+- OpenCV Video Reader
+- FPS Calculation
+- Automatic Reconnection
 - Snapshot Capture
 - Logging
 - Exception Handling
-- OOP Design
-- Docker Support
-- Docker Compose
-
----
-
-## Technologies
-
-- Python
-- OpenCV
-- NumPy
 - Docker
 - Docker Compose
-- Git
-- GitHub
+- OOP Design
 
 ---
 
-## Installation
+## Folder Structure
+
+```
+RTSP_READER/
+
+config.py
+
+logger_config.py
+
+utils.py
+
+statistics.py
+
+base_reader.py
+
+rtsp_reader.py
+
+main.py
+
+exceptions/
+
+logs/
+
+snapshots/
+
+reports/
+```
+
+---
+
+## Install
 
 ```bash
 pip install -r requirements.txt
@@ -59,16 +76,10 @@ docker build -t akramkhan18/rtsp-reader:v1.0 .
 Run
 
 ```bash
-docker run --name rtsp-reader-container akramkhan18/rtsp-reader:v1.0
-```
-
----
-
-## Docker Compose
-
-```bash
 docker compose up
 ```
+
+Stop
 
 ```bash
 docker compose down
@@ -76,20 +87,15 @@ docker compose down
 
 ---
 
-## Folder Structure
+## Controls
 
-```
-RTSP_Reader
-│
-├── logs
-├── snapshots
-├── exceptions
-├── config.py
-├── logger_config.py
-├── base_reader.py
-├── rtsp_reader.py
-├── main.py
-├── Dockerfile
-├── docker-compose.yml
-└── README.md
-```
+| Key | Action |
+|------|--------|
+| S | Capture Snapshot |
+| Q | Quit |
+
+---
+
+## Author
+
+Pathan Mohammed Akram Khan

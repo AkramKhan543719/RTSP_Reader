@@ -1,50 +1,77 @@
 """
-------------------------------------------------------------
-Project : RTSP Reader
-Author  : Pathan Mohammed Akram Khan
-Description:
-Configuration file for RTSP Reader application.
-------------------------------------------------------------
+config.py
+
+Configuration File
 """
 
-import os
-
-# ============================================================
+# ==========================
 # RTSP Configuration
-# ============================================================
+# ==========================
 
-# Trainer will provide the RTSP URL.
+# Mentor will provide this URL
 RTSP_URL = ""
 
-# ============================================================
-# Reconnection Settings
-# ============================================================
+# Example:
+# RTSP_URL = "rtsp://admin:password@192.168.1.100:554/stream"
 
-MAX_RETRIES = 5
-RECONNECT_DELAY = 5  # seconds
+# ==========================
+# Camera Settings
+# ==========================
 
-# ============================================================
-# Snapshot Configuration
-# ============================================================
+WINDOW_NAME = "RTSP Reader"
+
+SHOW_FPS = True
+
+DISPLAY_WINDOW = True
+
+FRAME_WIDTH = 1280
+
+FRAME_HEIGHT = 720
+
+# ==========================
+# Reconnection
+# ==========================
+
+MAX_RECONNECT_ATTEMPTS = 5
+
+RECONNECT_DELAY = 5
+
+# ==========================
+# Snapshot
+# ==========================
 
 SNAPSHOT_FOLDER = "snapshots"
 
-# ============================================================
-# Logging Configuration
-# ============================================================
+SNAPSHOT_KEY = ord("s")
 
-LOG_FOLDER = "logs"
-LOG_FILE = os.path.join(LOG_FOLDER, "rtsp_reader.log")
+# ==========================
+# Quit Application
+# ==========================
 
-# ============================================================
-# Display Settings
-# ============================================================
+QUIT_KEY = ord("q")
 
-WINDOW_NAME = "RTSP Live Stream"
+# ==========================
+# Logging
+# ==========================
 
-# ============================================================
-# Create Required Directories
-# ============================================================
+LOG_FILE = "logs/rtsp_reader.log"
 
-os.makedirs(LOG_FOLDER, exist_ok=True)
-os.makedirs(SNAPSHOT_FOLDER, exist_ok=True)
+LOG_LEVEL = "INFO"
+
+# ==========================
+# Reports
+# ==========================
+
+REPORT_FOLDER = "reports"
+
+# ==========================
+# FPS
+# ==========================
+
+FPS_UPDATE_INTERVAL = 1
+
+# ==========================
+# Timeouts
+# ==========================
+
+CONNECTION_TIMEOUT = 10

@@ -1,11 +1,30 @@
 services:
   rtsp-reader:
+
     build: .
+
     image: akramkhan18/rtsp-reader:v1.0
+
     container_name: rtsp-reader-container
 
-    volumes:
-      - ./logs:/app/logs
-      - ./snapshots:/app/snapshots
+    restart: unless-stopped
 
-    restart: "no"
+    volumes:
+
+      - rtsp_logs:/app/logs
+
+      - rtsp_snapshots:/app/snapshots
+
+      - rtsp_reports:/app/reports
+
+    stdin_open: true
+
+    tty: true
+
+volumes:
+
+  rtsp_logs:
+
+  rtsp_snapshots:
+
+  rtsp_reports:
