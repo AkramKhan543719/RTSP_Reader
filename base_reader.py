@@ -1,7 +1,11 @@
 """
-base_reader.py
+------------------------------------------------------------
+Project : RTSP Reader
+Author  : Pathan Mohammed Akram Khan
 
-Abstract Base Class for all Video Readers
+Description:
+Abstract Base Class for RTSP Reader
+------------------------------------------------------------
 """
 
 from abc import ABC, abstractmethod
@@ -9,27 +13,27 @@ from abc import ABC, abstractmethod
 
 class BaseReader(ABC):
     """
-    Abstract Base Reader
+    Abstract Base Class
     """
 
     @abstractmethod
     def connect(self):
         """
-        Connect to Video Source
+        Connect to Camera
         """
         pass
 
     @abstractmethod
     def disconnect(self):
         """
-        Disconnect Video Source
+        Disconnect Camera
         """
         pass
 
     @abstractmethod
     def read_frame(self):
         """
-        Read Single Frame
+        Read Frame
         """
         pass
 
@@ -37,6 +41,13 @@ class BaseReader(ABC):
     def calculate_fps(self):
         """
         Calculate FPS
+        """
+        pass
+
+    @abstractmethod
+    def display_frame(self, frame):
+        """
+        Display Frame
         """
         pass
 
@@ -57,13 +68,13 @@ class BaseReader(ABC):
     @abstractmethod
     def cleanup(self):
         """
-        Release Resources
+        Cleanup Resources
         """
         pass
 
     @abstractmethod
     def run(self):
         """
-        Main Execution Loop
+        Run Application
         """
         pass

@@ -1,7 +1,11 @@
 """
-custom_exceptions.py
+------------------------------------------------------------
+Project : RTSP Reader
+Author  : Pathan Mohammed Akram Khan
 
-Custom Exception Classes
+Description:
+Custom Exceptions
+------------------------------------------------------------
 """
 
 
@@ -9,67 +13,88 @@ class RTSPReaderError(Exception):
     """
     Base Exception for RTSP Reader
     """
+    pass
 
-    def __init__(self, message="RTSP Reader Error"):
 
-        super().__init__(message)
-
+# ==========================================================
+# Invalid RTSP URL
+# ==========================================================
 
 class InvalidRTSPURLError(RTSPReaderError):
-    """
-    Invalid RTSP URL
-    """
 
-    def __init__(self, message="Invalid RTSP URL"):
+    def __init__(
+        self,
+        message="Invalid RTSP URL."
+    ):
 
         super().__init__(message)
 
+
+# ==========================================================
+# Camera Connection Error
+# ==========================================================
 
 class CameraConnectionError(RTSPReaderError):
-    """
-    Camera Connection Failed
-    """
 
-    def __init__(self, message="Unable to connect to camera"):
+    def __init__(
+        self,
+        message="Unable to Connect to Camera."
+    ):
 
         super().__init__(message)
 
+
+# ==========================================================
+# Camera Disconnected
+# ==========================================================
 
 class CameraDisconnectedError(RTSPReaderError):
-    """
-    Camera Disconnected
-    """
 
-    def __init__(self, message="Camera disconnected"):
+    def __init__(
+        self,
+        message="Camera Disconnected."
+    ):
 
         super().__init__(message)
 
+
+# ==========================================================
+# Frame Read Error
+# ==========================================================
 
 class FrameReadError(RTSPReaderError):
-    """
-    Unable to read frame
-    """
 
-    def __init__(self, message="Unable to read frame"):
+    def __init__(
+        self,
+        message="Unable to Read Frame."
+    ):
 
         super().__init__(message)
 
+
+# ==========================================================
+# Snapshot Error
+# ==========================================================
 
 class SnapshotError(RTSPReaderError):
-    """
-    Snapshot Saving Failed
-    """
 
-    def __init__(self, message="Snapshot could not be saved"):
+    def __init__(
+        self,
+        message="Unable to Save Snapshot."
+    ):
 
         super().__init__(message)
 
 
-class ReconnectionError(RTSPReaderError):
-    """
-    Reconnection Failed
-    """
+# ==========================================================
+# Reconnection Error
+# ==========================================================
 
-    def __init__(self, message="Maximum reconnection attempts exceeded"):
+class ReconnectionError(RTSPReaderError):
+
+    def __init__(
+        self,
+        message="Maximum Reconnection Attempts Exceeded."
+    ):
 
         super().__init__(message)

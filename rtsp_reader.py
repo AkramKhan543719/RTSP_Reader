@@ -8,8 +8,8 @@ Production Ready RTSP Reader
 ------------------------------------------------------------
 """
 
-import cv2
 import os
+import cv2
 import time
 import logging
 
@@ -29,6 +29,7 @@ from config import (
     WINDOW_NAME,
     FRAME_WIDTH,
     FRAME_HEIGHT,
+    FPS,
     DISPLAY_WINDOW,
     SHOW_FPS,
     SNAPSHOT_FOLDER,
@@ -39,19 +40,12 @@ from config import (
 )
 
 from exceptions.custom_exceptions import (
-
     InvalidRTSPURLError,
-
     CameraConnectionError,
-
     CameraDisconnectedError,
-
     FrameReadError,
-
     SnapshotError,
-
     ReconnectionError
-
 )
 
 
@@ -65,21 +59,21 @@ class RTSPReader(BaseReader):
 
         self.capture = None
 
-        self.statistics = Statistics()
-
         self.connected = False
 
         self.retry_count = 0
 
-        self.start_time = time.time()
+        self.frame = None
 
-        self.fps_timer = time.time()
+        self.statistics = Statistics()
 
         self.frame_counter = 0
 
         self.current_fps = 0.0
 
-        self.frame = None
+        self.start_time = time.time()
+
+        self.fps_timer = time.time()
 
         logging.info("RTSP Reader Initialized")
 
@@ -88,60 +82,83 @@ class RTSPReader(BaseReader):
     # ==========================================================
 
     def connect(self):
-        """
-        Connect to RTSP Stream
-        """
 
-        if not RTSP_URL.strip():
+        try:
 
-            logging.error("RTSP URL is Empty.")
+            if not RTSP_URL.strip():
 
-            raise InvalidRTSPURLError(
-                "RTSP URL cannot be empty."
+                raise InvalidRTSPURLError(
+                    "RTSP URL cannot be empty."
+                )
+
+            logging.info(
+                f"Connecting to {RTSP_URL}"
             )
 
-        logging.info(
-            "Connecting to RTSP Stream..."
-        )
+            os.environ[
+                "OPENCV_FFMPEG_CAPTURE_OPTIONS"
+            ] = "rtsp_transport;tcp"
 
-        self.capture = cv2.VideoCapture(RTSP_URL)
-
-        if not self.capture.isOpened():
-
-            logging.error(
-                "Unable to Connect to Camera."
+            self.capture = cv2.VideoCapture(
+                RTSP_URL,
+                cv2.CAP_FFMPEG
             )
+
+            if not self.capture.isOpened():
+
+                raise CameraConnectionError(
+                    "Unable to connect to RTSP Stream."
+                )
+
+            self.capture.set(
+                cv2.CAP_PROP_BUFFERSIZE,
+                1
+            )
+
+            self.capture.set(
+                cv2.CAP_PROP_FRAME_WIDTH,
+                FRAME_WIDTH
+            )
+
+            self.capture.set(
+                cv2.CAP_PROP_FRAME_HEIGHT,
+                FRAME_HEIGHT
+            )
+
+            self.capture.set(
+                cv2.CAP_PROP_FPS,
+                FPS
+            )
+
+            self.connected = True
+
+            self.retry_count = 0
+
+            logging.info(
+                "RTSP Connection Successful."
+            )
+
+            logging.info(
+                f"Resolution : {FRAME_WIDTH}x{FRAME_HEIGHT}"
+            )
+
+            logging.info(
+                f"FPS : {FPS}"
+            )
+
+        except Exception as error:
+
+            logging.exception(error)
 
             raise CameraConnectionError(
-                "Unable to connect to RTSP Camera."
+                str(error)
             )
-
-        self.capture.set(
-            cv2.CAP_PROP_FRAME_WIDTH,
-            FRAME_WIDTH
-        )
-
-        self.capture.set(
-            cv2.CAP_PROP_FRAME_HEIGHT,
-            FRAME_HEIGHT
-        )
-
-        self.connected = True
-
-        self.retry_count = 0
-
-        logging.info(
-            "Camera Connected Successfully."
-        )
 
     # ==========================================================
     # DISCONNECT
     # ==========================================================
 
     def disconnect(self):
-        """
-        Disconnect Camera
-        """
 
         if self.capture is not None:
 
@@ -152,36 +169,34 @@ class RTSPReader(BaseReader):
         self.connected = False
 
         logging.info(
-            "Camera Disconnected Successfully."
+            "Camera Disconnected."
         )
+
     # ==========================================================
     # READ FRAME
     # ==========================================================
 
     def read_frame(self):
         """
-        Read Single Frame
+        Read Latest Frame from RTSP Stream
         """
 
         if self.capture is None:
 
-            logging.error(
-                "Camera is not Connected."
-            )
-
             raise CameraDisconnectedError(
-                "Camera is not Connected."
+                "Camera is not connected."
             )
 
         if not self.capture.isOpened():
 
-            logging.warning(
-                "Camera Connection Lost."
+            raise CameraDisconnectedError(
+                "Camera connection lost."
             )
 
-            raise CameraDisconnectedError(
-                "Camera Connection Lost."
-            )
+        # Drop old buffered frames to reduce latency
+        for _ in range(2):
+
+            self.capture.grab()
 
         success, frame = self.capture.read()
 
@@ -189,12 +204,8 @@ class RTSPReader(BaseReader):
 
             self.statistics.increment_failed_frames()
 
-            logging.error(
-                "Unable to Read Frame."
-            )
-
             raise FrameReadError(
-                "Frame Read Failed."
+                "Unable to read frame."
             )
 
         self.frame = frame
@@ -204,6 +215,7 @@ class RTSPReader(BaseReader):
         self.statistics.increment_frames()
 
         return frame
+
     # ==========================================================
     # CALCULATE FPS
     # ==========================================================
@@ -213,20 +225,14 @@ class RTSPReader(BaseReader):
         Calculate Stable FPS
         """
 
-        elapsed_time = time.time() - self.fps_timer
+        elapsed = time.time() - self.fps_timer
 
-        if elapsed_time >= 1.0:
+        if elapsed >= 1.0:
 
-            self.current_fps = (
-
-                self.frame_counter / elapsed_time
-
-            )
+            self.current_fps = self.frame_counter / elapsed
 
             self.statistics.set_fps(
-
                 self.current_fps
-
             )
 
             self.frame_counter = 0
@@ -241,7 +247,7 @@ class RTSPReader(BaseReader):
 
     def display_frame(self, frame):
         """
-        Display Video Frame
+        Display Frame
         """
 
         if SHOW_FPS:
@@ -256,7 +262,7 @@ class RTSPReader(BaseReader):
 
                 cv2.FONT_HERSHEY_SIMPLEX,
 
-                1,
+                0.8,
 
                 (0, 255, 0),
 
@@ -265,9 +271,7 @@ class RTSPReader(BaseReader):
             )
 
         timestamp = datetime.now().strftime(
-
             "%Y-%m-%d %H:%M:%S"
-
         )
 
         cv2.putText(
@@ -276,11 +280,11 @@ class RTSPReader(BaseReader):
 
             timestamp,
 
-            (20, 80),
+            (20, 75),
 
             cv2.FONT_HERSHEY_SIMPLEX,
 
-            0.7,
+            0.6,
 
             (255, 255, 255),
 
@@ -294,11 +298,11 @@ class RTSPReader(BaseReader):
 
             "Status : Connected",
 
-            (20, 120),
+            (20, 105),
 
             cv2.FONT_HERSHEY_SIMPLEX,
 
-            0.7,
+            0.6,
 
             (0, 255, 0),
 
@@ -326,23 +330,29 @@ class RTSPReader(BaseReader):
 
         try:
 
+            if frame is None:
+
+                raise SnapshotError(
+                    "Frame is Empty."
+                )
+
             filename = snapshot_filename()
 
-            filepath = os.path.join(
-
-                SNAPSHOT_FOLDER,
-
-                filename
-
+            filepath = os.path.abspath(
+                os.path.join(
+                    SNAPSHOT_FOLDER,
+                    filename
+                )
             )
+
+            print("Saving to:", filepath)
 
             success = cv2.imwrite(
-
                 filepath,
-
                 frame
-
             )
+
+            print("Saved:", success)
 
             if not success:
 
@@ -353,16 +363,16 @@ class RTSPReader(BaseReader):
             self.statistics.increment_snapshots()
 
             logging.info(
-
                 f"Snapshot Saved : {filepath}"
-
             )
 
         except Exception as error:
 
             logging.exception(error)
 
-            raise SnapshotError(str(error))
+            raise SnapshotError(
+                str(error)
+            )
 
     # ==========================================================
     # RECONNECT
@@ -370,11 +380,11 @@ class RTSPReader(BaseReader):
 
     def reconnect(self):
         """
-        Reconnect Camera
+        Reconnect RTSP Stream
         """
 
         logging.warning(
-            "Camera Disconnected."
+            "Camera Connection Lost."
         )
 
         self.statistics.increment_reconnections()
@@ -382,47 +392,38 @@ class RTSPReader(BaseReader):
         self.disconnect()
 
         for attempt in range(
-
             1,
-
             MAX_RECONNECT_ATTEMPTS + 1
-
         ):
 
             try:
 
                 logging.info(
-
-                    f"Reconnect Attempt : {attempt}"
-
+                    f"Reconnect Attempt {attempt}/{MAX_RECONNECT_ATTEMPTS}"
                 )
 
                 time.sleep(
-
                     RECONNECT_DELAY
-
                 )
 
                 self.connect()
 
                 logging.info(
-
-                    "Reconnected Successfully."
-
+                    "Camera Reconnected Successfully."
                 )
 
                 return
 
             except Exception as error:
 
-                logging.error(error)
+                logging.error(
+                    f"Reconnect Failed : {error}"
+                )
 
         raise ReconnectionError(
-
-            "Maximum Reconnection Attempts Exceeded."
-
+            "Maximum Reconnection Attempts Reached."
         )
-
+    
     # ==========================================================
     # CLEANUP
     # ==========================================================
@@ -432,7 +433,9 @@ class RTSPReader(BaseReader):
         Release Resources
         """
 
-        logging.info("Cleaning Resources...")
+        logging.info(
+            "Cleaning Resources..."
+        )
 
         self.disconnect()
 
@@ -444,14 +447,18 @@ class RTSPReader(BaseReader):
 
         )
 
-        self.statistics.set_runtime(runtime)
+        self.statistics.set_runtime(
+            runtime
+        )
 
-        logging.info("Application Closed Successfully.")
+        logging.info(
+            "Application Closed Successfully."
+        )
 
         self.statistics.display()
 
     # ==========================================================
-    # RUN APPLICATION
+    # RUN
     # ==========================================================
 
     def run(self):
@@ -469,23 +476,28 @@ class RTSPReader(BaseReader):
 
                     frame = self.read_frame()
 
+                    if frame is None:
+
+                        continue
+
                     self.calculate_fps()
 
                     self.display_frame(frame)
 
-                    key = cv2.waitKey(1) & 0xFF
+                    # Simplified keyboard handling with 30ms delay
+                    key = cv2.waitKey(30) & 0xFF
 
-                    if key == SNAPSHOT_KEY:
+                    # Snapshot
+                    if key == ord('s'):
+
+                        logging.info("Snapshot Key Pressed")
 
                         self.capture_snapshot(frame)
 
-                    elif key == QUIT_KEY:
+                    # Quit
+                    elif key == ord('q'):
 
-                        logging.info(
-
-                            "Quit Key Pressed."
-
-                        )
+                        logging.info("Quit Key Pressed")
 
                         break
 

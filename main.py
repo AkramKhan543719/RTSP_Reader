@@ -13,60 +13,43 @@ import logging
 from logger_config import setup_logger
 
 from utils import (
-
-    print_banner,
-
-    create_directories
-
+    create_directories,
+    print_banner
 )
 
 from rtsp_reader import RTSPReader
 
 from exceptions.custom_exceptions import (
-
     RTSPReaderError
-
 )
 
 
 def main():
-
     """
     Main Function
     """
 
     try:
 
-        # Create Required Folders
-
+        # Create Required Directories
         create_directories()
 
         # Configure Logger
-
         setup_logger()
 
-        logging.info(
+        logging.info("Application Started.")
 
-            "Application Started."
-
-        )
-
-        # Banner
-
+        # Display Banner
         print_banner()
 
-        # Create Reader
-
+        # Create RTSP Reader Object
         reader = RTSPReader()
 
-        # Run Application
-
+        # Start RTSP Reader
         reader.run()
 
         logging.info(
-
             "Application Finished Successfully."
-
         )
 
     except RTSPReaderError as error:
@@ -80,9 +63,7 @@ def main():
     except KeyboardInterrupt:
 
         logging.warning(
-
             "Application Interrupted by User."
-
         )
 
     except Exception as error:
@@ -98,9 +79,7 @@ def main():
     finally:
 
         logging.info(
-
             "Application Closed."
-
         )
 
 
