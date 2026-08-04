@@ -345,14 +345,10 @@ class RTSPReader(BaseReader):
                 )
             )
 
-            print("Saving to:", filepath)
-
             success = cv2.imwrite(
                 filepath,
                 frame
             )
-
-            print("Saved:", success)
 
             if not success:
 
@@ -484,7 +480,7 @@ class RTSPReader(BaseReader):
 
                     self.display_frame(frame)
 
-                    # Simplified keyboard handling with 30ms delay
+                    # Keyboard handling with 30ms delay
                     key = cv2.waitKey(30) & 0xFF
 
                     # Snapshot
